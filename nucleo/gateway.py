@@ -92,6 +92,33 @@ class Conexion:
         except websockets.ConnectionClosed:
             pass
 
+    # ---- voice (op 4) ----
+    # Usado por las quests de PLAY_ACTIVITY para que el heartbeat sea válido
+    # server-side sin necesidad de abrir Discord ni unirse a mano.
+    def unirse_voz(self, guild_id: str, channel_id: str) -> None:
+        self.ejecutar(self._op_voice(str(guild_id), str(channel_id)))
+
+    def salir_voz(self) -> None:
+        self.ejecutar(self._op_voice(None, None))
+
+    async def _op_voice(self, guild_id: str | None, channel_id: str | None) -> None:
+        if self.ws is None:
+            return
+        try:
+            async with self._send_lock:
+                await self.ws.send(json.dumps({
+                    "op": 4,
+                    "d": {
+                        "guild_id": guild_id,
+                        "channel_id": channel_id,
+                        "self_mute": True,
+                        "self_deaf": True,
+                        "self_video": False,
+                    },
+                }))
+        except websockets.ConnectionClosed:
+            pass
+
     async def _enviar_latido(self, ws: Any, secuencia: dict[str, int | None]) -> bool:
         try:
             async with self._send_lock:

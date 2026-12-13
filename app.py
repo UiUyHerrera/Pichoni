@@ -22,6 +22,7 @@ from nucleo.actualizador import ErrorActualizacion, descargar_instalador
 from nucleo.config import TIPOS, Almacen, normalizar
 from nucleo.gateway import Conexion, compartir_actividad, obtener_usuario
 from nucleo.imagenes import ErrorImagen, Imagenes
+from nucleo.misiones import Farmer, Relay
 from nucleo.rotacion import Motor, buscar
 from nucleo.rpc import ConexionRPC
 from nucleo.version import PAGINA_VERSIONES, REPOSITORIO, VERSION, es_version_nueva
@@ -256,6 +257,38 @@ class Api:
         self._maximizada = False
         self._actualizacion_candado = threading.Lock()
         self._actualizacion_iniciada = False
+        self._relay = Relay()
+        self._farmer = Farmer(
+            obtener_token=lambda: self._s.token or "",
+            obtener_conexion=lambda: (self._s.conexion
+                                      if isinstance(self._s.conexion, Conexion) else None),
+        )
+
+    # --------- misiones ---------
+
+    def estado_misiones(self) -> dict[str, Any]:
+        return {
+            "relay_activo": self._relay.activo,
+            "farmer": self._farmer.estado(),
+            "modo_token": self._s.config.get("modo_conexion") == "token",
+            "tiene_token": bool(self._s.token),
+        }
+
+    def activar_relay(self) -> dict[str, Any]:
+        ok = self._relay.iniciar()
+        return {"ok": ok, "activo": self._relay.activo}
+
+    def desactivar_relay(self) -> dict[str, Any]:
+        self._relay.detener()
+        return {"ok": True, "activo": False}
+
+    def iniciar_farmeo(self) -> dict[str, Any]:
+        ok = self._farmer.iniciar()
+        return {"ok": ok, "estado": self._farmer.estado()}
+
+    def detener_farmeo(self) -> dict[str, Any]:
+        self._farmer.detener()
+        return {"ok": True, "estado": self._farmer.estado()}
 
     def estado(self) -> dict[str, Any]:
         return self._s.estado()

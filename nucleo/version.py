@@ -1,6 +1,6 @@
 import re
 
-VERSION = "1.0.7"
+VERSION = "1.0.8"
 REPOSITORIO = "UiUyHerrera/Pichoni"
 PAGINA_VERSIONES = f"https://github.com/{REPOSITORIO}/releases"
 

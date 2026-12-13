@@ -223,6 +223,10 @@
   }
 
   function abrir(v) {
+    if (vista.tipo === "misiones" && v.tipo !== "misiones" && _misionesTimer) {
+      clearInterval(_misionesTimer);
+      _misionesTimer = null;
+    }
     vista = v;
     pintarPerfiles();
     pintarContenido();
@@ -340,6 +344,8 @@
       cont.replaceChildren(...vistaPerfil(p));
       avisoStream(p);
       actualizarPreview();
+    } else if (vista.tipo === "misiones") {
+      cont.replaceChildren(...vistaMisiones());
     } else if (vista.tipo === "estado") {
       cont.replaceChildren(...vistaEstado());
     } else {
@@ -1002,6 +1008,88 @@
           : `Discord no muestra ${omitidas} perfil(es): falta enlace de stream, repiten tipo o exceden su límite.`
     }));
     preview.estado.replaceChildren(...estadoHijos);
+  }
+
+  let _misionesEstado = { relay_activo: false, farmer: { activo: false, log: [], total: 0, hecho: 0, actual: "", error: null }, modo_token: false, tiene_token: false };
+  let _misionesTimer = null;
+
+  function vistaMisiones() {
+    const refrescar = async () => {
+      try { _misionesEstado = await window.pywebview.api.estado_misiones(); } catch { return; }
+      if (vista.tipo === "misiones") pintarContenido();
+    };
+    if (_misionesTimer) clearInterval(_misionesTimer);
+    _misionesTimer = setInterval(refrescar, 2000);
+    refrescar();
+
+    const m = _misionesEstado;
+    const farmer = m.farmer || {};
+    const puedeFarmear = m.modo_token && m.tiene_token;
+
+    const toqueRelay = async () => {
+      if (m.relay_activo) await window.pywebview.api.desactivar_relay();
+      else await window.pywebview.api.activar_relay();
+      refrescar();
+    };
+    const toqueFarmer = async () => {
+      if (farmer.activo) await window.pywebview.api.detener_farmeo();
+      else await window.pywebview.api.iniciar_farmeo();
+      refrescar();
+    };
+
+    const tono = { ok: "#3BA55D", bad: "#ED4245", warn: "#FAA61A", info: "#B9BBBE" };
+
+    const btnRelay = h("button", {
+      type: "button",
+      class: "btn mision-btn " + (m.relay_activo ? "btn-ok" : ""),
+      onclick: toqueRelay,
+    },
+      h("span", { class: "mision-dot", style: `background:${m.relay_activo ? tono.ok : tono.bad}` }),
+      m.relay_activo ? "Relay activo" : "Activar relay"
+    );
+
+    const btnFarm = h("button", {
+      type: "button",
+      class: "btn btn-primario mision-btn",
+      disabled: !puedeFarmear,
+      onclick: toqueFarmer,
+    }, farmer.activo ? "Detener" : "Empezar farmeo");
+
+    const avisoTokenNode = !puedeFarmear
+      ? h("p", { class: "mision-aviso", text: "Para farmear tenés que estar en modo token (Ajustes → Conexión)." })
+      : null;
+
+    const progreso = (farmer.activo && farmer.total)
+      ? h("div", { class: "mision-progreso" },
+          h("div", { class: "mision-barra" },
+            h("span", { style: `width:${Math.round(100 * farmer.hecho / farmer.total)}%` })
+          ),
+          h("p", { text: `${farmer.hecho}/${farmer.total} — ${farmer.actual || "…"}` })
+        )
+      : null;
+
+    const errorNode = farmer.error
+      ? h("p", { class: "mision-error", text: farmer.error })
+      : null;
+
+    const log = h("div", { class: "mision-log" },
+      ...((farmer.log || []).slice(0, 20).map(l =>
+        h("div", { class: "mision-log-linea", style: `color:${tono[l.tono] || tono.info}`, text: l.texto })
+      ))
+    );
+
+    return [
+      barra("Misiones"),
+      h("section", { class: "mision-cuerpo" },
+        h("p", { class: "mision-lead", text: "Farmear misiones de Discord de a una, a paso tranquilo." }),
+        h("div", { class: "mision-acciones" }, btnRelay, btnFarm),
+        avisoTokenNode,
+        progreso,
+        errorNode,
+        h("h2", { class: "seccion-titulo", text: "Actividad" }),
+        log,
+      ),
+    ];
   }
 
   function vistaEstado() {
