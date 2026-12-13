@@ -308,7 +308,7 @@ class Farmer:
             return
 
         # Fase 1: aceptar las que no están aceptadas
-        no_aceptadas = [q for q in quests if not q.get("user_status", {}).get("enrolled_at")]
+        no_aceptadas = [q for q in quests if not (q.get("user_status") or {}).get("enrolled_at")]
         if no_aceptadas:
             self._log_msg(f"aceptando {len(no_aceptadas)}…", "info")
             for q in no_aceptadas:
@@ -330,7 +330,7 @@ class Farmer:
 
         # Fase 2: farmear de a 1
         quests = self._misiones_vivas()
-        pendientes = [q for q in quests if not q.get("user_status", {}).get("completed_at")]
+        pendientes = [q for q in quests if not (q.get("user_status") or {}).get("completed_at")]
         self._set(total=len(pendientes), hecho=0)
         if not pendientes:
             self._log_msg("nada para farmear", "info")
@@ -369,13 +369,13 @@ class Farmer:
                 continue
             if ahora >= expira or ahora < empieza:
                 continue
-            if q.get("user_status", {}).get("completed_at"):
+            if (q.get("user_status") or {}).get("completed_at"):
                 continue
             vivas.append(q)
         return vivas
 
     def _nombre(self, q: dict) -> str:
-        return (q.get("config", {}).get("messages", {}).get("quest_name")
+        return ((q.get("config") or {}).get("messages", {}).get("quest_name")
                 or q.get("id", "quest"))
 
     def _tareas(self, q: dict) -> dict[str, dict]:
@@ -395,8 +395,8 @@ class Farmer:
         if apps and apps[0].get("id"):
             return str(apps[0]["id"])
         return str(t.get("application_id")
-                   or q.get("config", {}).get("application", {}).get("id")
-                   or q.get("config", {}).get("application_id") or "") or None
+                   or (q.get("config") or {}).get("application", {}).get("id")
+                   or (q.get("config") or {}).get("application_id") or "") or None
 
     def _meta(self, q: dict, kind: str) -> int:
         t = self._tareas(q).get(kind, {})
@@ -421,7 +421,7 @@ class Farmer:
         meta = self._meta(q, kind)
         if not meta:
             return False
-        return (s.get("progress", {}).get(kind, {}).get("value") or 0) >= meta
+        return ((s.get("progress") or {}).get(kind, {}).get("value") or 0) >= meta
 
     # ---------------- orquestador por quest ----------------
 
@@ -465,7 +465,7 @@ class Farmer:
         ventana = 10
         primero = True
         fin = time.time() + min(max(meta * 1.5, 180), 25 * 60)
-        enrolled = (q.get("user_status", {}).get("enrolled_at")
+        enrolled = ((q.get("user_status") or {}).get("enrolled_at")
                     or self._get(f"/quests/{q['id']}")["user_status"]["enrolled_at"])
         try:
             enrol_ts = _ts(enrolled)
@@ -480,7 +480,7 @@ class Farmer:
             try:
                 resp = self._post(f"/quests/{q['id']}/video-progress",
                                   {"timestamp": float(round(permitido, 6))})
-                nueva = (resp.get("progress", {}).get(k, {}).get("value") or 0)
+                nueva = ((resp.get("progress") or {}).get(k, {}).get("value") or 0)
                 if nueva:
                     got = max(got, int(nueva))
                     ventana = max(ventana, got)
@@ -509,7 +509,7 @@ class Farmer:
         # Rescatar ids de tokens previos para limpiar después
         try:
             tokens_antes = {t["id"] for t in (self._get("/oauth2/tokens") or [])
-                            if t.get("application", {}).get("id") == app_id}
+                            if (t.get("application") or {}).get("id") == app_id}
         except ErrorMision:
             tokens_antes = set()
         nuevos: list[str] = []
@@ -559,7 +559,7 @@ class Farmer:
         finally:
             try:
                 for t in (self._get("/oauth2/tokens") or []):
-                    if (t.get("application", {}).get("id") == app_id
+                    if ((t.get("application") or {}).get("id") == app_id
                             and t["id"] not in tokens_antes):
                         self._del(f"/oauth2/tokens/{t['id']}")
             except Exception:
@@ -659,7 +659,7 @@ class Farmer:
         if not s.get("completed_at") or s.get("claimed_at"):
             return
         try:
-            platforms = q.get("config", {}).get("rewards_config", {}).get("platforms") or [0]
+            platforms = (q.get("config") or {}).get("rewards_config", {}).get("platforms") or [0]
             self._post(f"/quests/{q['id']}/claim-reward", {
                 "location": 11,
                 "platform": platforms[0] if platforms else 0,
