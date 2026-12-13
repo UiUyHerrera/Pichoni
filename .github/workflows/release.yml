@@ -34,7 +34,7 @@ jobs:
         run: python -m pip install -r requirements.txt pyinstaller
       - name: Build Pichoni
         run: >-
-          pyinstaller --noconfirm --clean --onefile --windowed
+          pyinstaller --noconfirm --clean --onedir --windowed
           --name Pichoni --icon ui/icono.ico --add-data "ui;ui"
           --collect-all webview --hidden-import webview.platforms.edgechromium app.py
       - name: Install Inno Setup

@@ -27,7 +27,8 @@ WizardStyle=modern
 Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
 
 [Files]
-Source: "..\dist\Pichoni.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\Pichoni\Pichoni.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\Pichoni\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\Pichoni"; Filename: "{app}\Pichoni.exe"; IconFilename: "{app}\Pichoni.exe"
