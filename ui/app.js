@@ -1014,80 +1014,93 @@
   let _misionesTimer = null;
 
   function vistaMisiones() {
-    const refrescar = async () => {
-      try { _misionesEstado = await window.pywebview.api.estado_misiones(); } catch { return; }
-      if (vista.tipo === "misiones") pintarContenido();
-    };
-    if (_misionesTimer) clearInterval(_misionesTimer);
-    _misionesTimer = setInterval(refrescar, 2000);
-    refrescar();
-
-    const m = _misionesEstado;
-    const farmer = m.farmer || {};
-    const puedeFarmear = m.modo_token && m.tiene_token;
-
-    const toqueRelay = async () => {
-      if (m.relay_activo) await window.pywebview.api.desactivar_relay();
-      else await window.pywebview.api.activar_relay();
-      refrescar();
-    };
-    const toqueFarmer = async () => {
-      if (farmer.activo) await window.pywebview.api.detener_farmeo();
-      else await window.pywebview.api.iniciar_farmeo();
-      refrescar();
-    };
-
     const tono = { ok: "#3BA55D", bad: "#ED4245", warn: "#FAA61A", info: "#B9BBBE" };
+    const m = _misionesEstado || {};
 
+    const dot = h("span", { class: "mision-dot" });
+    const rotuloRelay = document.createTextNode("");
     const btnRelay = h("button", {
       type: "button",
-      class: "btn mision-btn " + (m.relay_activo ? "btn-ok" : ""),
-      onclick: toqueRelay,
-    },
-      h("span", { class: "mision-dot", style: `background:${m.relay_activo ? tono.ok : tono.bad}` }),
-      m.relay_activo ? "Relay activo" : "Activar relay"
-    );
+      class: "btn mision-btn",
+      onclick: async () => {
+        const st = _misionesEstado || {};
+        if (st.relay_activo) await window.pywebview.api.desactivar_relay();
+        else await window.pywebview.api.activar_relay();
+        refrescar();
+      },
+    }, dot, rotuloRelay);
 
     const btnFarm = h("button", {
       type: "button",
       class: "btn btn-primario mision-btn",
-      disabled: !puedeFarmear,
-      onclick: toqueFarmer,
-    }, farmer.activo ? "Detener" : "Empezar farmeo");
+      onclick: async () => {
+        const st = _misionesEstado || {};
+        const far = st.farmer || {};
+        if (far.activo) await window.pywebview.api.detener_farmeo();
+        else await window.pywebview.api.iniciar_farmeo();
+        refrescar();
+      },
+    }, document.createTextNode(""));
 
-    const avisoTokenNode = !puedeFarmear
-      ? h("p", { class: "mision-aviso", text: "Para farmear tenés que estar en modo token (Ajustes → Conexión)." })
-      : null;
-
-    const progreso = (farmer.activo && farmer.total)
-      ? h("div", { class: "mision-progreso" },
-          h("div", { class: "mision-barra" },
-            h("span", { style: `width:${Math.round(100 * farmer.hecho / farmer.total)}%` })
-          ),
-          h("p", { text: `${farmer.hecho}/${farmer.total} — ${farmer.actual || "…"}` })
-        )
-      : null;
-
-    const errorNode = farmer.error
-      ? h("p", { class: "mision-error", text: farmer.error })
-      : null;
-
-    const log = h("div", { class: "mision-log" },
-      ...((farmer.log || []).slice(0, 20).map(l =>
-        h("div", { class: "mision-log-linea", style: `color:${tono[l.tono] || tono.info}`, text: l.texto })
-      ))
+    const aviso = h("p", { class: "mision-aviso" });
+    const progreso = h("div", { class: "mision-progreso" },
+      h("div", { class: "mision-barra" }, h("span")),
+      h("p"),
     );
+    const errorNode = h("p", { class: "mision-error" });
+    const logDiv = h("div", { class: "mision-log" });
+
+    const aplicar = () => {
+      const m2 = _misionesEstado || {};
+      const far = m2.farmer || {};
+      const puede = m2.modo_token && m2.tiene_token;
+      dot.style.background = m2.relay_activo ? tono.ok : tono.bad;
+      btnRelay.classList.toggle("btn-ok", !!m2.relay_activo);
+      rotuloRelay.textContent = m2.relay_activo ? "Relay activo" : "Activar relay";
+      btnFarm.firstChild.textContent = far.activo ? "Detener" : "Empezar farmeo";
+      btnFarm.disabled = !puede;
+      aviso.textContent = puede ? "" : "Para farmear tenés que estar en modo token (Ajustes → Conexión).";
+      aviso.style.display = puede ? "none" : "";
+      if (far.activo && far.total) {
+        progreso.style.display = "";
+        progreso.querySelector(".mision-barra span").style.width = Math.round(100 * far.hecho / far.total) + "%";
+        progreso.querySelector("p").textContent = `${far.hecho}/${far.total} — ${far.actual || "…"}`;
+      } else {
+        progreso.style.display = "none";
+      }
+      errorNode.textContent = far.error || "";
+      errorNode.style.display = far.error ? "" : "none";
+      const lineas = (far.log || []).slice(0, 20);
+      const anterior = logDiv.dataset.firma || "";
+      const firma = lineas.map(l => (l.t || "") + "|" + (l.texto || "")).join("\n");
+      if (firma !== anterior) {
+        logDiv.dataset.firma = firma;
+        logDiv.replaceChildren(...lineas.map(l =>
+          h("div", { class: "mision-log-linea", style: `color:${tono[l.tono] || tono.info}`, text: l.texto })
+        ));
+      }
+    };
+
+    const refrescar = async () => {
+      try { _misionesEstado = await window.pywebview.api.estado_misiones(); } catch { return; }
+      if (vista.tipo === "misiones") aplicar();
+    };
+    if (_misionesTimer) clearInterval(_misionesTimer);
+    _misionesTimer = setInterval(refrescar, 2000);
+
+    aplicar();
+    setTimeout(refrescar, 0);
 
     return [
       barra("Misiones"),
       h("section", { class: "mision-cuerpo" },
         h("p", { class: "mision-lead", text: "Farmear misiones de Discord de a una, a paso tranquilo." }),
         h("div", { class: "mision-acciones" }, btnRelay, btnFarm),
-        avisoTokenNode,
+        aviso,
         progreso,
         errorNode,
         h("h2", { class: "seccion-titulo", text: "Actividad" }),
-        log,
+        logDiv,
       ),
     ];
   }
