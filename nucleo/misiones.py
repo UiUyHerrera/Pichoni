@@ -243,10 +243,25 @@ class Farmer:
     # ---------------- core ----------------
 
     def _cabeceras(self) -> dict[str, str]:
+        import base64
+        sp = {
+            "os": "Windows", "browser": "Discord Client",
+            "release_channel": "stable", "client_version": "1.0.9273",
+            "os_version": "10.0.26300", "os_arch": "x64", "app_arch": "x64",
+            "system_locale": "es-ES",
+            "browser_user_agent": "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) discord/1.0.9273 Chrome/128.0.6613.186 Electron/32.2.0 Safari/537.36",
+            "browser_version": "32.2.0", "client_build_number": 693686,
+            "native_build_number": 101316, "client_event_source": None,
+            "has_client_mods": False,
+        }
+        xsp = base64.b64encode(json.dumps(sp, separators=(",", ":")).encode()).decode()
         return {
             "Authorization": self._obtener_token(),
             "Content-Type": "application/json",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Discord/1.0 Chrome/128.0",
+            "X-Super-Properties": xsp,
+            "X-Discord-Locale": "es-ES",
+            "X-Discord-Timezone": "America/Argentina/Buenos_Aires",
+            "User-Agent": sp["browser_user_agent"],
         }
 
     def _get(self, ruta: str) -> Any:
@@ -530,7 +545,7 @@ class Farmer:
             tok = auth.json()["token"]
             prog = requests.post(
                 f"https://{app_id}.discordsays.com/.proxy/acf/quest/progress",
-                json={"progress": meta},
+                json={"quest_id": q["id"], "progress": meta},
                 headers={**hdr, "X-Auth-Token": tok},
                 timeout=20,
             )
